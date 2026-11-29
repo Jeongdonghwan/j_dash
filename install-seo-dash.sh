@@ -308,6 +308,11 @@ def health(site, sm):
         if st not in (200, 301, 302, 308): bad[f'메인 {st}'] += 1
     except Exception:
         bad['메인 접속 실패'] += 1
+    try:   # 미리보기 nginx 설정(X-Robots-Tag noindex)이 운영 도메인에 남았는지 — 본문 meta 로는 안 잡힌다(2026-11-29 6곳)
+        with urllib.request.urlopen(urllib.request.Request(f'https://{site["hosts"][0]}/robots.txt', headers={'User-Agent': 'seo-dash-health'}), timeout=10) as r:
+            if 'noindex' in (r.headers.get('X-Robots-Tag') or '').lower(): bad['서버가 색인 차단(X-Robots-Tag)'] += 1
+    except Exception:
+        pass
     return dict(bad)
 
 
