@@ -690,7 +690,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:12px;margin-top:12px}
 .strip{display:flex;flex-wrap:wrap;gap:8px 22px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 18px;margin-bottom:18px;font-size:13px;color:var(--mute)}.strip b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:15px;margin-left:4px}.strip b.cn{color:var(--naver)}.strip b.cg{color:var(--google)}
 .stbl td{vertical-align:middle;padding:12px 14px}.stbl td b{font-size:15px}.stbl tr.bad td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
 .vs{display:inline-flex;align-items:center;gap:10px}.cv{display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.9}.cv span:first-child{width:40px}.stbl .pb{width:70px}
-.lv-bad{--lv:var(--bad)}.lv-warn{--lv:#d99a00}.lv-good{--lv:var(--good)}.lv-none{--lv:#aab2bd}
+.lv-bad{--lv:var(--bad)}.lv-warn{--lv:#d99a00}.lv-good{--lv:var(--good)}.lv-none{--lv:#aab2bd}.lv-new{--lv:#4f79b8}
 .sumbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.sumbar button{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--lv);border-radius:var(--r);padding:12px 16px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline}
 .sumbar button span{color:var(--mute);font-size:14px;font-weight:600}.sumbar button b{font-size:28px;font-variant-numeric:tabular-nums;color:var(--lv)}.sumbar button.lv-none b{color:var(--ink)}.sumbar button.on{box-shadow:0 0 0 2px var(--ink) inset}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:14px}
@@ -886,13 +886,13 @@ function overview(){
   $('#st').onclick=e=>{const th=e.target.closest('th[data-sort]');if(th){const i=+th.dataset.sort;if(i===sortK)sortDir=-sortDir;else{sortK=i;sortDir=i?-1:1}siteRows()}};
   charts.length=0;charts.push(()=>lineChart($('#c1'),ds,VS),()=>lineChart($('#c2'),ds,BS));draw()}
 
-/* ===== SEO 분석: 사이트마다 판정(막힘·주의·좋음) + 단계 5칸 + 할 일 + 작업 기록 ===== */
+/* ===== SEO 분석: 사이트마다 판정(문제·주의·초기·좋음) + 단계 5칸 + 할 일 + 작업 기록 ===== */
 let G=null,fl='all';
 const hk=x=>String(x||'').toLowerCase().replace(/^www\./,'');
 const gscOf=s=>(G&&G.sites&&(G.sites[hk(s.host)]||G.sites[hk(s.name)]))||null;
 const dAgo=d=>d?Math.round((new Date(D.today)-new Date(d))/864e5):null;
 const lastOf=(days,k)=>{for(let i=days.length-1;i>=0;i--)if(val(days[i],k))return days[i].d;return null};
-const RANK={bad:3,warn:2,good:1,none:0},LVT={bad:'막힘',warn:'주의',good:'좋음',none:'자료 없음'};
+const RANK={bad:3,warn:2,new:1.5,good:1,none:0},LVT={bad:'문제',warn:'주의',new:'초기',good:'좋음',none:'자료 없음'};
 const N0=n=>Number(n||0).toLocaleString('ko-KR');
 function gsum(g,k,n){const i={clk:1,imp:2}[k];return g?g.days.slice(-n).reduce((a,x)=>a+x[i],0):0}
 function grade(s){
@@ -918,7 +918,9 @@ function grade(s){
     if(!s.left_pages&&age>=30&&sv<10)todo.push(['info',`남은 페이지가 없고 검색 유입이 적습니다 (공개 ${N0(s.total)}쪽)`,'새 키워드 축(지역·서비스·수식어) 리스트업 → 하루 공개 일정 추가']);
     if(!s.posts)todo.push(['info','블로그 글이 없습니다','관련 키워드로 하루 1~2편 자동 발행을 설정합니다']);
     else if(!s.left_posts&&!sum(d,'new_posts',day(14)))todo.push(['warn','블로그 발행이 14일 넘게 멈췄습니다','남은 예약 글이 없습니다 — 자동 발행을 이어갑니다']);}
-  const lv=s.total?['bad','warn','good'].find(l=>[nv,gg,ix,im].some(x=>x.lv===l)||todo.some(t=>t[0]===l&&l!=='good'))||'good':'none';
+  let lv=s.total?['bad','warn','good'].find(l=>[nv,gg,ix,im].some(x=>x.lv===l)||todo.some(t=>t[0]===l&&l!=='good'))||'good':'none';
+  // 도메인 30일 이하: 수집·색인이 0 인 것은 고장이 아니라 아직 이른 것(레이도 3~4주는 색인 1건) → '초기'. 점검·배포 문제가 있으면 그대로 '문제'
+  if(lv==='bad'&&age!=null&&age<=30&&!todo.some(t=>t[0]==='bad'&&!/^(네이버가|구글이|구글 색인 표본)/.test(t[1])))lv='new';
   return {lv,stages,todo:todo.sort((a,b)=>(RANK[b[0]]||1)-(RANK[a[0]]||1)),age,g,imp,clk}}
 function events(s){const e=[],g=gscOf(s),M=(G&&G.manual)||{};
   s.days.forEach(x=>{const t=[x.new_pages?`페이지 ${N0(x.new_pages)}개 공개`:'',x.new_posts?`글 ${x.new_posts}편 발행`:'',x.inow?`IndexNow ${N0(x.inow)}개 전송`:''].filter(Boolean);if(t.length)e.push([x.d,t.join(' · '),'auto'])});
@@ -926,13 +928,13 @@ function events(s){const e=[],g=gscOf(s),M=(G&&G.manual)||{};
   return e.sort((a,b)=>b[0].localeCompare(a[0])||(a[2]==='manual'?-1:1))}
 const EVT={auto:'자동',gsc:'서치콘솔',manual:'작업'};
 const stage=x=>`<div class="st lv-${x.lv}"><span>${esc(x.t)}</span><b>${x.v}</b><em>${esc(x.sub)}</em></div>`;
-const TDL={bad:'막힘',warn:'주의',info:'참고'};
-function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})),cnt={bad:0,warn:0,good:0,none:0};rows.forEach(x=>cnt[x.r.lv]++);
+const TDL={bad:'문제',warn:'주의',info:'참고'};
+function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})),cnt={bad:0,warn:0,new:0,good:0,none:0};rows.forEach(x=>cnt[x.r.lv]++);
   const nv0=rows.filter(x=>x.r.stages[0].lv==='bad'),todoN=rows.reduce((a,x)=>a+x.r.todo.filter(t=>t[0]!=='info').length,0);
   rows.sort((a,b)=>RANK[b.r.lv]-RANK[a.r.lv]||b.r.todo.length-a.r.todo.length||b.s.total-a.s.total);
   topbar('SEO 분석',`운영 사이트 ${rows.length}곳 · 수집 ${esc(D.updated)}${G&&G.updated?' · 서치콘솔 '+esc(G.updated):' · 서치콘솔 자료 아직 없음'}`,'');
   const btn=(k,t,n)=>`<button type="button" data-fl="${k}" class="lv-${k==='all'?'none':k}${fl===k?' on':''}"><span>${t}</span><b>${n}</b></button>`;
-  main.innerHTML=`<div class="sumbar">${btn('bad','막힘',cnt.bad)}${btn('warn','주의',cnt.warn)}${btn('good','좋음',cnt.good)}${btn('all','전체',rows.length)}</div>
+  main.innerHTML=`<div class="sumbar">${btn('bad','문제',cnt.bad)}${btn('warn','주의',cnt.warn)}${btn('new','초기',cnt.new)}${btn('good','좋음',cnt.good)}${btn('all','전체',rows.length)}</div>
   ${nv0.length?`<p class="mute small" style="margin:0 0 10px">칸 기간 — 수집·유입 7일, 노출 28일, 색인은 URL 검사 표본. </p><p class="note">네이버 수집이 7일 동안 0인 사이트 ${nv0.length}곳 · 확인할 일 ${todoN}건 — 카드를 누르면 사이트별 분석과 할 일이 열립니다.</p>`:''}
   <div class="cards">${rows.filter(x=>fl==='all'||x.r.lv===fl).map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
     return `<a class="sc lv-${r.lv}" href="#/s/${esc(s.id)}"><div class="sc-h"><b>${esc(s.brand||s.name)}</b><span class="badge">${LVT[r.lv]}</span></div>
@@ -940,7 +942,7 @@ function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})
     <div class="fun">${r.stages.map(stage).join('')}</div>
     ${r.todo.length?`<ul class="sc-todo">${r.todo.slice(0,2).map(t=>`<li class="t-${t[0]}">${esc(t[1])}</li>`).join('')}${r.todo.length>2?`<li class="more">외 ${r.todo.length-2}건</li>`:''}</ul>`:'<p class="sc-ok">할 일 없음</p>'}
     ${ev?`<div class="sc-log">최근 · ${esc(ev[0].slice(5))} ${esc(ev[1])}</div>`:''}</a>`}).join('')||'<p class="mute">해당하는 사이트가 없습니다</p>'}</div>
-  <p class="mute small" style="margin-top:14px">판정 기준 — 수집: 7일 0이면 막힘, 공개 페이지의 0.5%(최소 7) 미만이면 주의. 구글 색인: 서치콘솔 URL 검사 표본(최근 30일)에서 20% 미만 막힘, 50% 미만 주의. 노출: 28일 0이면(도메인 30일 넘음) 막힘, 클릭 0이면 주의.</p>`}
+  <p class="mute small" style="margin-top:14px">판정 기준 — <b>문제</b>: 도메인 등록 30일이 넘었는데 7일 수집이 0이거나, 구글 색인 표본이 20% 미만이거나, 28일 노출이 0인 사이트. 점검·배포 오류가 있는 사이트. <b>초기</b>: 같은 상태지만 도메인 30일 이하 — 새 도메인은 원래 3~4주 동안 거의 안 잡히므로 고장이 아닙니다. <b>주의</b>: 수집이 공개 페이지의 0.5%(최소 7) 미만, 색인 표본 50% 미만, 클릭 0. 서버가 막고 있다는 뜻이 아니라 검색엔진이 아직 안 가져간다는 뜻입니다.</p>`}
 function seoTab(s){const r=grade(s),g=r.g,ev=events(s);
   const gd=g?g.days.map(x=>({d:x[0],clk:x[1],imp:x[2],pos:x[3]})):[];
   const qt=(rows,first)=>tbl(`<th class="l">${first}</th><th>클릭</th><th>노출</th><th>평균 순위</th>`,rows.map(x=>`<tr><td class="l wrap">${first==='페이지'?plink(s,x[0]):esc(x[0])}</td><td>${f(x[1])}</td><td>${f(x[2])}</td><td>${x[3]}</td></tr>`),'28일 동안 노출 없음',10);
