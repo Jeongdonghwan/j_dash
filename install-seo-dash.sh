@@ -396,7 +396,7 @@ def main():
         left_pages, left_posts = sum(x.get('pages', 0) for x in sched), sum(x.get('posts', 0) for x in sched)
         dl = sorted(st['days'])[-45:]
         days = [dict(st['days'][d], d=d, est=0 if vstart and d >= vstart else 1) for d in dl]
-        base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''),
+        base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''), 'opened': ops.get('launch', ''),
                 'pages': len(sm) - len(blog), 'posts': len(blog), 'total': len(sm),
                 'left_pages': left_pages, 'left_posts': left_posts,   # 전체 제작 = 공개(total) + 남은 것 — 같은 기준으로 센다
                 'post_end': max((x['date'] for x in sched if x.get('posts')), default=''),   # 예약된 글이 마지막으로 나가는 날 — 이날 뒤에는 써 둔 글이 없다
@@ -827,12 +827,14 @@ function spark(days){const v=series(days,14).map(x=>x.visitors||0),m=Math.max(1,
 /* 사이트별 표: 칸 9개. [정렬 기준 COLS 번호, 용어 키, 머리 글자] */
 const SCOL=[[0,null,'사이트'],[1,'visitors','방문자 어제'],[2,'search','검색 유입 7일'],[3,'tel','전화 7일'],[4,'total','공개 / 전체 제작'],[8,'bot_naver','네이버 수집 7일'],[9,'bot_google','구글 수집 7일'],[10,'cov_naver','수집률'],[12,'health','상태']];
 const pbar=(r,c)=>`<span class="pb"><i style="width:${Math.min(100,r*100)}%;background:${c}"></i></span>`;
+// 오픈 며칠째: 저장소 일정 파일의 오픈일(launch)이 있으면 그 날부터, 없으면 도메인 등록일부터 센다(표기를 다르게 한다)
+const openDay=s=>{const d=s.opened||s.created;if(!d)return '';const n=Math.round((new Date(D.today)-new Date(d))/864e5)+1;return n>0?`${s.opened?'오픈':'도메인 등록'} ${n.toLocaleString('ko-KR')}일째 · ${d.slice(2).replace(/-/g,'.')}`:''};
 function siteRows(){const c={y:day(1),w:day(7),t:D.today},q=query.trim().toLowerCase();
   const rows=D.sites.filter(s=>!q||s.name.toLowerCase().includes(q)||s.host.includes(q)).map(s=>({s,v:COLS.map(col=>col[1](s,c))}));
   rows.sort((a,b)=>(a.s.preview-b.s.preview)||((typeof a.v[sortK]==='string'?a.v[sortK].localeCompare(b.v[sortK],'ko'):a.v[sortK]-b.v[sortK])*sortDir));
   $('#st').innerHTML=`<tr>${SCOL.map(([k,hk,t])=>`<th data-sort="${k}"${k?'':' class="l"'}>${hk?h(hk,t):t}<span class="ar">${k===sortK?(sortDir<0?'▾':'▴'):''}</span></th>`).join('')}</tr>`+
   (rows.map(({s,v})=>{const m=made(s)||1,np=v[6],npo=v[7];
-    return `<tr class="row${s.preview?' pre':''}${v[12]?' bad':''}" data-go="#/s/${esc(s.id)}"><td class="l"><b>${esc(s.name)}</b>${s.preview?'<span class="tag">미리보기</span>':''}</td>
+    return `<tr class="row${s.preview?' pre':''}${v[12]?' bad':''}" data-go="#/s/${esc(s.id)}"><td class="l"><b>${esc(s.name)}</b>${s.preview?'<span class="tag">미리보기</span>':''}${openDay(s)?`<div class="mute small">${openDay(s)}</div>`:''}</td>
     <td><span class="vs">${spark(s.days)}<b>${f(v[1])}</b></span></td><td><b>${f(v[2])}</b></td><td>${f(v[3])}</td>
     <td><div>${pbar(s.total/m,'#3a4350')}${f(s.total)} <span class="mute small">/ ${f(made(s))}</span></div>${np||npo?`<div class="up small">오늘 ${[np?`페이지 +${np.toLocaleString('ko-KR')}`:'',npo?`글 +${npo}`:''].filter(Boolean).join(' · ')}</div>`:''}</td>
     <td class="cn">${f(v[8])}</td><td class="cg">${f(v[9])}</td>
@@ -954,7 +956,7 @@ function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})
   ${hv==='table'?`<div class="card flush full"><div class="scroll"><table class="htbl"><thead><tr><th class="l">사이트</th><th>공개</th><th>네이버 수집 7일</th><th>구글 수집 7일</th><th>구글 색인</th><th>노출 28일</th><th>클릭</th><th class="l">글 예약</th><th class="l">할 일</th></tr></thead><tbody>${
     ['bad','warn','new','good','none'].map(l=>{const g=shown.filter(x=>x.r.lv===l);if(!g.length)return '';
       return `<tr class="grp lv-${l}"><td colspan="9"><i></i>${LVT[l]||'자료 없음'} ${g.length}곳</td></tr>`+g.map(({s,r})=>{const c=(x,v)=>`<td class="${x.lv==='bad'?'c-bad':x.lv==='warn'?'c-warn':''}">${v}</td>`,[nv,gg,ix,im]=r.stages,t=r.todo[0];
-        return `<tr data-go="#/s/${esc(s.id)}" class="lv-${r.lv}"><td class="l"><b>${esc(s.brand||s.name)}</b>${s.brand?`<div class="mute small">${esc(s.name)}</div>`:''}</td><td>${N0(s.total)}</td>${c(nv,nv.v)}${c(gg,gg.v)}${c(ix,ix.v)}${c(im,im.v)}<td class="${r.g&&!r.clk?'c-warn':''}">${r.g?N0(r.clk):'-'}</td><td class="l ${s.posts&&!s.post_end?'c-warn':''}">${s.post_end?`${s.post_end.slice(5).replace('-','/')}까지 ${N0(s.left_posts)}편`:(s.posts?'예약 없음':'-')}</td><td class="l wrap ${t?'t-'+t[0]:''}">${t?esc(t[1])+(r.todo.length>1?` <span class="mute">외 ${r.todo.length-1}</span>`:''):'—'}</td></tr>`}).join('')}).join('')||'<tr><td colspan="9" class="l mute">해당하는 사이트가 없습니다</td></tr>'}</tbody></table></div></div>`:`  <div class="cards">${shown.map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
+        return `<tr data-go="#/s/${esc(s.id)}" class="lv-${r.lv}"><td class="l"><b>${esc(s.brand||s.name)}</b><div class="mute small">${[s.brand?esc(s.name):'',openDay(s)].filter(Boolean).join(' · ')}</div></td><td>${N0(s.total)}</td>${c(nv,nv.v)}${c(gg,gg.v)}${c(ix,ix.v)}${c(im,im.v)}<td class="${r.g&&!r.clk?'c-warn':''}">${r.g?N0(r.clk):'-'}</td><td class="l ${s.posts&&!s.post_end?'c-warn':''}">${s.post_end?`${s.post_end.slice(5).replace('-','/')}까지 ${N0(s.left_posts)}편`:(s.posts?'예약 없음':'-')}</td><td class="l wrap ${t?'t-'+t[0]:''}">${t?esc(t[1])+(r.todo.length>1?` <span class="mute">외 ${r.todo.length-1}</span>`:''):'—'}</td></tr>`}).join('')}).join('')||'<tr><td colspan="9" class="l mute">해당하는 사이트가 없습니다</td></tr>'}</tbody></table></div></div>`:`  <div class="cards">${shown.map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
     return `<a class="sc lv-${r.lv}" href="#/s/${esc(s.id)}"><div class="sc-h"><b>${esc(s.brand||s.name)}</b><span class="badge">${LVT[r.lv]}</span></div>
     <div class="sc-m">${s.brand?esc(s.name)+' · ':''}공개 ${N0(s.total)}쪽${s.left_pages?` · 남은 ${N0(s.left_pages)}`:' · 남은 페이지 없음'}${s.post_end?` · 글 ${s.post_end.slice(5).replace('-','/')}까지 예약(${N0(s.left_posts)}편)`:(s.posts?' · 예약 글 없음':'')}${r.age!=null?` · ${s.created?'도메인':'기록'} ${N0(r.age)}일째`:''}</div>
     <div class="fun">${r.stages.map(stage).join('')}</div>

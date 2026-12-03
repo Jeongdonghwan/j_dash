@@ -389,7 +389,7 @@ def main():
         left_pages, left_posts = sum(x.get('pages', 0) for x in sched), sum(x.get('posts', 0) for x in sched)
         dl = sorted(st['days'])[-45:]
         days = [dict(st['days'][d], d=d, est=0 if vstart and d >= vstart else 1) for d in dl]
-        base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''),
+        base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''), 'opened': ops.get('launch', ''),
                 'pages': len(sm) - len(blog), 'posts': len(blog), 'total': len(sm),
                 'left_pages': left_pages, 'left_posts': left_posts,   # 전체 제작 = 공개(total) + 남은 것 — 같은 기준으로 센다
                 'post_end': max((x['date'] for x in sched if x.get('posts')), default=''),   # 예약된 글이 마지막으로 나가는 날 — 이날 뒤에는 써 둔 글이 없다
