@@ -695,6 +695,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:12px;margin-top:12px}
 .lv-bad{--lv:var(--bad)}.lv-warn{--lv:#d99a00}.lv-good{--lv:var(--good)}.lv-none{--lv:#aab2bd}.lv-new{--lv:#4f79b8}
 .sumbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.sumbar button{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--lv);border-radius:var(--r);padding:12px 16px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline}
 .sumbar button span{color:var(--mute);font-size:14px;font-weight:600}.sumbar button b{font-size:28px;font-variant-numeric:tabular-nums;color:var(--lv)}.sumbar button.lv-none b{color:var(--ink)}.sumbar button.on{box-shadow:0 0 0 2px var(--ink) inset}
+.hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.hbar #hq{margin-left:auto;width:180px}.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:13px;cursor:pointer;color:var(--ink)}.chips button b{font-variant-numeric:tabular-nums;color:var(--mute);margin-left:2px}.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}.chips button.on b{color:#fff}
+.htbl td{padding:8px 14px;color:var(--mute)}.htbl td.l,.htbl th.l{text-align:left}.htbl td.l b{color:var(--ink);font-size:14px}.htbl td.wrap{white-space:normal;min-width:220px;font-size:13px}
+.htbl tr[data-go]{cursor:pointer}.htbl tr[data-go]:hover td{background:var(--soft)}.htbl tr[data-go] td:first-child{box-shadow:inset 3px 0 0 var(--lv)}
+.htbl td.c-bad{color:var(--bad);font-weight:700}.htbl td.c-warn{color:#b07d00;font-weight:700}.htbl td.t-bad{color:var(--bad)}.htbl td.t-warn{color:#8a6200}
+.htbl tr.grp td{text-align:left;background:var(--soft);font-weight:700;font-size:13px;color:var(--ink);padding:7px 14px}.htbl tr.grp i{display:inline-block;width:9px;height:9px;background:var(--lv);margin-right:8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:14px}
 .sc{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--lv);border-radius:var(--r);padding:14px 16px;min-width:0}.sc:hover{border-color:#c9d0d8;border-top-color:var(--lv)}
 .sc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.sc-h b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -889,7 +895,7 @@ function overview(){
   charts.length=0;charts.push(()=>lineChart($('#c1'),ds,VS),()=>lineChart($('#c2'),ds,BS));draw()}
 
 /* ===== SEO 분석: 사이트마다 판정(문제·주의·초기·좋음) + 단계 5칸 + 할 일 + 작업 기록 ===== */
-let G=null,fl='all';
+let G=null,fl='all',hv='table',fx='',hq='';   // hv 표/카드, fx 조건 필터, hq 사이트 찾기
 const hk=x=>String(x||'').toLowerCase().replace(/^www\./,'');
 const gscOf=s=>(G&&G.sites&&(G.sites[hk(s.host)]||G.sites[hk(s.name)]))||null;
 const dAgo=d=>d?Math.round((new Date(D.today)-new Date(d))/864e5):null;
@@ -938,15 +944,22 @@ function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})
   const nv0=rows.filter(x=>x.r.stages[0].lv==='bad'),todoN=rows.reduce((a,x)=>a+x.r.todo.filter(t=>t[0]!=='info').length,0);
   rows.sort((a,b)=>RANK[b.r.lv]-RANK[a.r.lv]||b.r.todo.length-a.r.todo.length||b.s.total-a.s.total);
   topbar('SEO 분석',`운영 사이트 ${rows.length}곳 · 수집 ${esc(D.updated)}${G&&G.updated?' · 서치콘솔 '+esc(G.updated):' · 서치콘솔 자료 아직 없음'}`,'');
+  const FX=[['nv0','네이버 수집 0',x=>x.r.stages[0].lv==='bad'],['gg0','구글 수집 0',x=>x.r.stages[1].lv==='bad'],['clk0','클릭 0',x=>x.r.g&&!x.r.clk],['post','글 예약 없음·7일 안 종료',x=>x.s.posts&&(!x.s.post_end||(new Date(x.s.post_end)-new Date(D.updated.slice(0,10)))/864e5<=7)],['todo','할 일 있음',x=>x.r.todo.some(t=>t[0]!=='info')]];
+  const fxf=(FX.find(x=>x[0]===fx)||[0,0,()=>true])[2],shown=rows.filter(x=>(fl==='all'||x.r.lv===fl)&&fxf(x)&&(!hq||(x.s.name+(x.s.brand||'')+x.s.host).toLowerCase().includes(hq.toLowerCase())));
   const btn=(k,t,n)=>`<button type="button" data-fl="${k}" class="lv-${k==='all'?'none':k}${fl===k?' on':''}"><span>${t}</span><b>${n}</b></button>`;
   main.innerHTML=`<div class="sumbar">${btn('bad','문제',cnt.bad)}${btn('warn','주의',cnt.warn)}${btn('new','초기',cnt.new)}${btn('good','좋음',cnt.good)}${btn('all','전체',rows.length)}</div>
   ${nv0.length?`<p class="mute small" style="margin:0 0 10px">칸 기간 — 수집·유입 7일, 노출 28일, 색인은 URL 검사 표본. </p><p class="note">네이버 수집이 7일 동안 0인 사이트 ${nv0.length}곳 · 확인할 일 ${todoN}건 — 카드를 누르면 사이트별 분석과 할 일이 열립니다.</p>`:''}
-  <div class="cards">${rows.filter(x=>fl==='all'||x.r.lv===fl).map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
+  <div class="hbar"><div class="chips">${FX.map(x=>`<button type="button" data-fx="${x[0]}" class="${fx===x[0]?'on':''}">${x[1]} <b>${rows.filter(x[2]).length}</b></button>`).join('')}</div>
+  <input id="hq" type="search" placeholder="사이트 찾기" aria-label="사이트 찾기" value="${esc(hq)}"><div class="seg" data-hv><button type="button" data-v="table" class="${hv==='table'?'on':''}">표</button><button type="button" data-v="card" class="${hv==='card'?'on':''}">카드</button></div></div>
+  ${hv==='table'?`<div class="card flush full"><div class="scroll"><table class="htbl"><thead><tr><th class="l">사이트</th><th>공개</th><th>네이버 수집 7일</th><th>구글 수집 7일</th><th>구글 색인</th><th>노출 28일</th><th>클릭</th><th class="l">글 예약</th><th class="l">할 일</th></tr></thead><tbody>${
+    ['bad','warn','new','good','none'].map(l=>{const g=shown.filter(x=>x.r.lv===l);if(!g.length)return '';
+      return `<tr class="grp lv-${l}"><td colspan="9"><i></i>${LVT[l]||'자료 없음'} ${g.length}곳</td></tr>`+g.map(({s,r})=>{const c=(x,v)=>`<td class="${x.lv==='bad'?'c-bad':x.lv==='warn'?'c-warn':''}">${v}</td>`,[nv,gg,ix,im]=r.stages,t=r.todo[0];
+        return `<tr data-go="#/s/${esc(s.id)}" class="lv-${r.lv}"><td class="l"><b>${esc(s.brand||s.name)}</b>${s.brand?`<div class="mute small">${esc(s.name)}</div>`:''}</td><td>${N0(s.total)}</td>${c(nv,nv.v)}${c(gg,gg.v)}${c(ix,ix.v)}${c(im,im.v)}<td class="${r.g&&!r.clk?'c-warn':''}">${r.g?N0(r.clk):'-'}</td><td class="l ${s.posts&&!s.post_end?'c-warn':''}">${s.post_end?`${s.post_end.slice(5).replace('-','/')}까지 ${N0(s.left_posts)}편`:(s.posts?'예약 없음':'-')}</td><td class="l wrap ${t?'t-'+t[0]:''}">${t?esc(t[1])+(r.todo.length>1?` <span class="mute">외 ${r.todo.length-1}</span>`:''):'—'}</td></tr>`}).join('')}).join('')||'<tr><td colspan="9" class="l mute">해당하는 사이트가 없습니다</td></tr>'}</tbody></table></div></div>`:`  <div class="cards">${shown.map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
     return `<a class="sc lv-${r.lv}" href="#/s/${esc(s.id)}"><div class="sc-h"><b>${esc(s.brand||s.name)}</b><span class="badge">${LVT[r.lv]}</span></div>
     <div class="sc-m">${s.brand?esc(s.name)+' · ':''}공개 ${N0(s.total)}쪽${s.left_pages?` · 남은 ${N0(s.left_pages)}`:' · 남은 페이지 없음'}${s.post_end?` · 글 ${s.post_end.slice(5).replace('-','/')}까지 예약(${N0(s.left_posts)}편)`:(s.posts?' · 예약 글 없음':'')}${r.age!=null?` · ${s.created?'도메인':'기록'} ${N0(r.age)}일째`:''}</div>
     <div class="fun">${r.stages.map(stage).join('')}</div>
     ${r.todo.length?`<ul class="sc-todo">${r.todo.slice(0,2).map(t=>`<li class="t-${t[0]}">${esc(t[1])}</li>`).join('')}${r.todo.length>2?`<li class="more">외 ${r.todo.length-2}건</li>`:''}</ul>`:'<p class="sc-ok">할 일 없음</p>'}
-    ${ev?`<div class="sc-log">최근 · ${esc(ev[0].slice(5))} ${esc(ev[1])}</div>`:''}</a>`}).join('')||'<p class="mute">해당하는 사이트가 없습니다</p>'}</div>
+    ${ev?`<div class="sc-log">최근 · ${esc(ev[0].slice(5))} ${esc(ev[1])}</div>`:''}</a>`}).join('')||'<p class="mute">해당하는 사이트가 없습니다</p>'}</div>`}
   <p class="mute small" style="margin-top:14px">판정 기준 — <b>문제</b>: 도메인 등록 30일이 넘었는데 7일 수집이 0이거나, 구글 색인 표본이 20% 미만이거나, 28일 노출이 0인 사이트. 점검·배포 오류가 있는 사이트. <b>초기</b>: 같은 상태지만 도메인 30일 이하 — 새 도메인은 원래 3~4주 동안 거의 안 잡히므로 고장이 아닙니다. <b>주의</b>: 수집이 공개 페이지의 0.5%(최소 7) 미만, 색인 표본 50% 미만, 클릭 0. 서버가 막고 있다는 뜻이 아니라 검색엔진이 아직 안 가져간다는 뜻입니다.</p>`}
 function seoTab(s){const r=grade(s),g=r.g,ev=events(s);
   const gd=g?g.days.map(x=>({d:x[0],clk:x[1],imp:x[2],pos:x[3]})):[];
@@ -1069,9 +1082,12 @@ let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(draw,150)})
 document.addEventListener('click',e=>{const pop=$('#pop');if(pop&&pop.classList.contains('open'))pop.classList.remove('open');
   const b=e.target.closest('[data-seg] button');if(b){const n=b.parentNode.dataset.seg;if(n==='range')range=+b.dataset.v;else win=+b.dataset.v;const y=scrollY;route().then(()=>scrollTo(0,y));return}
   const fb=e.target.closest('[data-fl]');if(fb){fl=fb.dataset.fl;home();return}
+  const xb=e.target.closest('[data-fx]');if(xb){fx=fx===xb.dataset.fx?'':xb.dataset.fx;home();return}
+  const vb=e.target.closest('[data-hv] button');if(vb){hv=vb.dataset.v;home();return}
   const ls=e.target.closest('[data-ls]');if(ls){lsort=ls.dataset.ls;const y=scrollY;route().then(()=>scrollTo(0,y));return}
   const m=e.target.closest('.morebtn');if(m){const o=m.parentNode.classList.toggle('open');m.textContent=o?'접기':`전체 ${m.dataset.more}줄 보기`;return}
   const tr=e.target.closest('tr[data-go]');if(tr)location.hash=tr.dataset.go});
+document.addEventListener('input',e=>{if(e.target.id==='hq'){hq=e.target.value;home();const q=$('#hq');q.focus();q.setSelectionRange(hq.length,hq.length)}});
 document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-h]');if(t&&HELP[t.dataset.h])showTip(e,`<b>${esc(HELP[t.dataset.h][0])}</b><div>${esc(HELP[t.dataset.h][1])}</div>`)});
 document.addEventListener('mouseout',e=>{if(e.target.closest('[data-h]'))tip.style.display='none'});
 route();
