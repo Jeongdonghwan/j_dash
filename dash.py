@@ -257,6 +257,14 @@ def whois_created(host):
         return ''
 
 
+def brand(root):
+    """상호 — 메인 페이지의 og:site_name, 없으면 title 의 '|' 앞. 못 읽으면 ''(화면이 도메인을 쓴다)."""
+    try: t = open(os.path.join(root, 'index.html'), encoding='utf-8', errors='ignore').read(40000)
+    except Exception: return ''
+    m = re.search(r'property="og:site_name"\s+content="([^"]{1,40})"', t) or re.search(r'<title>([^<|]{1,40})\|', t)
+    return html.unescape(m.group(1)).split('|')[0].strip() if m else ''
+
+
 def deployed_at(root):
     """마지막으로 사이트 내용이 바뀐 시각(KST) — deploy 브랜치를 받는 폴더는 마지막 커밋 시각, 서버에서 빌드하는 폴더는 sitemap.xml 수정 시각."""
     ts = None
@@ -293,6 +301,11 @@ def health(site, sm):
         if st not in (200, 301, 302, 308): bad[f'메인 {st}'] += 1
     except Exception:
         bad['메인 접속 실패'] += 1
+    try:   # 미리보기 nginx 설정(X-Robots-Tag noindex)이 운영 도메인에 남았는지 — 본문 meta 로는 안 잡힌다(2026-11-29 6곳)
+        with urllib.request.urlopen(urllib.request.Request(f'https://{site["hosts"][0]}/robots.txt', headers={'User-Agent': 'seo-dash-health'}), timeout=10) as r:
+            if 'noindex' in (r.headers.get('X-Robots-Tag') or '').lower(): bad['서버가 색인 차단(X-Robots-Tag)'] += 1
+    except Exception:
+        pass
     return dict(bad)
 
 
@@ -376,9 +389,11 @@ def main():
         left_pages, left_posts = sum(x.get('pages', 0) for x in sched), sum(x.get('posts', 0) for x in sched)
         dl = sorted(st['days'])[-45:]
         days = [dict(st['days'][d], d=d, est=0 if vstart and d >= vstart else 1) for d in dl]
-        base = {'id': s['id'], 'name': s['name'], 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''),
+        base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''),
                 'pages': len(sm) - len(blog), 'posts': len(blog), 'total': len(sm),
                 'left_pages': left_pages, 'left_posts': left_posts,   # 전체 제작 = 공개(total) + 남은 것 — 같은 기준으로 센다
+                'post_end': max((x['date'] for x in sched if x.get('posts')), default=''),   # 예약된 글이 마지막으로 나가는 날 — 이날 뒤에는 써 둔 글이 없다
+                'queue_left': ops.get('queue_left'),   # 아직 글로 쓰지 않은 키워드 수(웹블로그 큐, 없으면 None)
                 'crawl': {b: len(got[b]) for b in got}, 'health': health(s, sm), 'days': days,
                 'pending': max(len(st.get('pending', [])), len(st.get('pending_etc', []))), 'last_deploy': dep}
         data['sites'].append(base)
@@ -392,6 +407,7 @@ def main():
                       visits=[{k: v for k, v in x.items() if k != 'd' and not k.startswith('_')} for x in sess[:400]])
         json.dump(detail, open(os.path.join(OUT, f'site-{s["id"]}.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     for rd in sorted(glob.glob(os.path.join(OUT, 'remote', '*'))):   # 다른 서버 수집기가 올려 둔 결과(dash_app.py /api/push) — 그쪽 사이트를 이 화면에 합친다
+        if not os.path.isfile(os.path.join(rd, 'data.json')): continue   # pc-gsc 처럼 서치콘솔 결과만 올리는 곳
         try:
             for x in json.load(open(os.path.join(rd, 'data.json'), encoding='utf-8'))['sites']:
                 f = os.path.join(rd, f'site-{x.get("id", "")}.json')

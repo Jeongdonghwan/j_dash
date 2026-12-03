@@ -399,6 +399,8 @@ def main():
         base = {'id': s['id'], 'name': s['name'], 'brand': brand(s['root']), 'host': s['hosts'][0], 'preview': s['preview'], 'created': st.get('created', ''),
                 'pages': len(sm) - len(blog), 'posts': len(blog), 'total': len(sm),
                 'left_pages': left_pages, 'left_posts': left_posts,   # 전체 제작 = 공개(total) + 남은 것 — 같은 기준으로 센다
+                'post_end': max((x['date'] for x in sched if x.get('posts')), default=''),   # 예약된 글이 마지막으로 나가는 날 — 이날 뒤에는 써 둔 글이 없다
+                'queue_left': ops.get('queue_left'),   # 아직 글로 쓰지 않은 키워드 수(웹블로그 큐, 없으면 None)
                 'crawl': {b: len(got[b]) for b in got}, 'health': health(s, sm), 'days': days,
                 'pending': max(len(st.get('pending', [])), len(st.get('pending_etc', []))), 'last_deploy': dep}
         data['sites'].append(base)
@@ -917,7 +919,10 @@ function grade(s){
     if(imp>=100&&!clk)todo.push(['info',`구글 노출 ${N0(imp)}회인데 클릭 0`,'상위 검색어와 title·description 이 맞는지 봅니다']);
     if(!s.left_pages&&age>=30&&sv<10)todo.push(['info',`남은 페이지가 없고 검색 유입이 적습니다 (공개 ${N0(s.total)}쪽)`,'새 키워드 축(지역·서비스·수식어) 리스트업 → 하루 공개 일정 추가']);
     if(!s.posts)todo.push(['info','블로그 글이 없습니다','관련 키워드로 하루 1~2편 자동 발행을 설정합니다']);
-    else if(!s.left_posts&&!sum(d,'new_posts',day(14)))todo.push(['warn','블로그 발행이 14일 넘게 멈췄습니다','남은 예약 글이 없습니다 — 자동 발행을 이어갑니다']);}
+    else if(!s.left_posts&&!sum(d,'new_posts',day(14)))todo.push(['warn','블로그 발행이 14일 넘게 멈췄습니다','남은 예약 글이 없습니다 — 자동 발행을 이어갑니다']);
+    if(s.post_end){const dl=Math.round((new Date(s.post_end)-new Date(D.updated.slice(0,10)))/864e5);
+      if(dl<=7)todo.push(['warn',`글 발행이 ${s.post_end}에 끝납니다 (${dl}일 남음, 예약 ${N0(s.left_posts)}편)`,s.queue_left!=null?`남은 키워드 ${N0(s.queue_left)}개 — 다음 묶음 글을 써 둡니다`:'다음 주제를 정하고 글을 써 둡니다']);}
+    if(s.queue_left!=null&&s.queue_left<30)todo.push(['info',`글로 쓸 키워드가 ${N0(s.queue_left)}개 남았습니다`,'키워드 축을 더 정해 큐를 채웁니다']);}
   let lv=s.total?['bad','warn','good'].find(l=>[nv,gg,ix,im].some(x=>x.lv===l)||todo.some(t=>t[0]===l&&l!=='good'))||'good':'none';
   // 도메인 30일 이하: 수집·색인이 0 인 것은 고장이 아니라 아직 이른 것(레이도 3~4주는 색인 1건) → '초기'. 점검·배포 문제가 있으면 그대로 '문제'
   if(lv==='bad'&&age!=null&&age<=30&&!todo.some(t=>t[0]==='bad'&&!/^(네이버가|구글이|구글 색인 표본)/.test(t[1])))lv='new';
@@ -938,7 +943,7 @@ function home(){const rows=D.sites.filter(s=>!s.preview).map(s=>({s,r:grade(s)})
   ${nv0.length?`<p class="mute small" style="margin:0 0 10px">칸 기간 — 수집·유입 7일, 노출 28일, 색인은 URL 검사 표본. </p><p class="note">네이버 수집이 7일 동안 0인 사이트 ${nv0.length}곳 · 확인할 일 ${todoN}건 — 카드를 누르면 사이트별 분석과 할 일이 열립니다.</p>`:''}
   <div class="cards">${rows.filter(x=>fl==='all'||x.r.lv===fl).map(({s,r})=>{const ev=events(s).find(e=>e[2]!=='auto')||events(s)[0];
     return `<a class="sc lv-${r.lv}" href="#/s/${esc(s.id)}"><div class="sc-h"><b>${esc(s.brand||s.name)}</b><span class="badge">${LVT[r.lv]}</span></div>
-    <div class="sc-m">${s.brand?esc(s.name)+' · ':''}공개 ${N0(s.total)}쪽${s.left_pages?` · 남은 ${N0(s.left_pages)}`:' · 남은 페이지 없음'}${r.age!=null?` · ${s.created?'도메인':'기록'} ${N0(r.age)}일째`:''}</div>
+    <div class="sc-m">${s.brand?esc(s.name)+' · ':''}공개 ${N0(s.total)}쪽${s.left_pages?` · 남은 ${N0(s.left_pages)}`:' · 남은 페이지 없음'}${s.post_end?` · 글 ${s.post_end.slice(5).replace('-','/')}까지 예약(${N0(s.left_posts)}편)`:(s.posts?' · 예약 글 없음':'')}${r.age!=null?` · ${s.created?'도메인':'기록'} ${N0(r.age)}일째`:''}</div>
     <div class="fun">${r.stages.map(stage).join('')}</div>
     ${r.todo.length?`<ul class="sc-todo">${r.todo.slice(0,2).map(t=>`<li class="t-${t[0]}">${esc(t[1])}</li>`).join('')}${r.todo.length>2?`<li class="more">외 ${r.todo.length-2}건</li>`:''}</ul>`:'<p class="sc-ok">할 일 없음</p>'}
     ${ev?`<div class="sc-log">최근 · ${esc(ev[0].slice(5))} ${esc(ev[1])}</div>`:''}</a>`}).join('')||'<p class="mute">해당하는 사이트가 없습니다</p>'}</div>
@@ -1010,7 +1015,7 @@ async function site(id,tab){
     ${ds.slice().reverse().map(x=>`<tr><td>${x.d}${x.est?'<span class="tag">추정</span>':''}</td><td class="l">${x.deployed?`<span class="ok">했음</span> ${esc(x.deploy_at||'')}`:(x.deployed===0?'<span class="zero">안 함</span>':'<span class="zero">-</span>')}</td><td>${n(x.new_pages)}</td><td>${x.plan_pages!=null?n(x.plan_pages):'<span class="zero">-</span>'}</td><td>${n(x.new_posts)}</td><td>${x.plan_posts!=null?n(x.plan_posts):'<span class="zero">-</span>'}</td><td class="l">${x.inow?`${n(x.inow)}개 <span class="${okc(x.inow_naver)?'ok':'warn'} small">네이버 ${esc(x.inow_naver)} · 빙 ${esc(x.inow_etc)}</span>`:'<span class="zero">-</span>'}</td><td>${n(x.sm_naver)}</td><td>${n(x.sm_google)}</td><td>${n(x.bot_naver)}</td><td>${n(x.bot_google)}</td></tr>`).join('')}</table></div></div>`;
   }else{
     const dd=ds.slice().reverse();
-    body=`<div class="kpis">${kpi('made','file','c-ink',f(made(s)))}${kpi('total','eye','c-naver',f(s.total),`페이지 ${s.pages.toLocaleString('ko-KR')} · 글 ${s.posts.toLocaleString('ko-KR')}`)}${kpi('left','cal','c-search',f(s.left_pages+s.left_posts),`페이지 ${s.left_pages.toLocaleString('ko-KR')} · 글 ${s.left_posts.toLocaleString('ko-KR')}`)}
+    body=`<div class="kpis">${kpi('made','file','c-ink',f(made(s)))}${kpi('total','eye','c-naver',f(s.total),`페이지 ${s.pages.toLocaleString('ko-KR')} · 글 ${s.posts.toLocaleString('ko-KR')}`)}${kpi('left','cal','c-search',f(s.left_pages+s.left_posts),`페이지 ${s.left_pages.toLocaleString('ko-KR')} · 글 ${s.left_posts.toLocaleString('ko-KR')}${s.post_end?` · 글 발행 ${s.post_end}까지`:''}${s.queue_left!=null?` · 남은 키워드 ${s.queue_left.toLocaleString('ko-KR')}`:''}`)}
     ${kpi('new_pages','plus','c-visit',f(sum(d,'new_pages',t,t)),`7일 ${sum(d,'new_pages',w).toLocaleString('ko-KR')}`)}${kpi('new_posts','plus','c-google',f(sum(d,'new_posts',t,t)),`7일 ${sum(d,'new_posts',w).toLocaleString('ko-KR')}`)}</div>
     <div class="grid2"><div class="card flush"><div class="chead"><h2>날짜별 공개 기록</h2></div>${tbl('<th>날짜</th><th>열린 페이지</th><th>발행 글</th><th>공개 페이지 누계</th><th>공개 글 누계</th>',dd.map(x=>`<tr><td>${x.d}</td><td>${f(x.new_pages)}</td><td>${f(x.new_posts)}</td><td>${x.pages!=null?f(x.pages):'<span class="zero">-</span>'}</td><td>${x.posts!=null?f(x.posts):'<span class="zero">-</span>'}</td></tr>`),'기록 없음',10)}</div>
     <div class="card flush"><div class="chead"><h2>남은 일정</h2></div>${tbl('<th>날짜</th><th>열릴 페이지</th><th>발행될 글</th>',(s.schedule||[]).map(x=>`<tr><td>${esc(x.date)}</td><td>${f(x.pages)}</td><td>${f(x.posts)}</td></tr>`),'예약된 일정이 없습니다',10)}</div></div>
