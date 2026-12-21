@@ -412,7 +412,8 @@ def main():
         except Exception as e:
             print(f'  다른 서버 자료를 못 읽음: {os.path.basename(rd)} {str(e)[:80]}')
     data['sites'].sort(key=lambda x: (x['preview'], -x['total']))
-    json.dump(state, open(sp, 'w', encoding='utf-8'), ensure_ascii=False)
+    with open(sp + '.tmp', 'w', encoding='utf-8') as f: json.dump(state, f, ensure_ascii=False)   # 임시 파일에 다 쓴 뒤 바꿔치기 — 디스크가 차도 기존 파일이 잘리지 않는다(2026-12-19 사고)
+    os.replace(sp + '.tmp', sp)
     json.dump(data, open(os.path.join(OUT, 'data.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     print(f'{data["updated"]} 사이트 {len(sites)}개, 공개 주소 {sum(x["total"] for x in data["sites"])}개')
     for x in data['sites']:
